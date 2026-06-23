@@ -42,9 +42,10 @@ jobs:
       - name: Package bundle
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq zip
-          ( cd dist && zip -r "../${APP}_${{ steps.ver.outputs.version }}_all.zip" . )
-        env:
-          APP: public-net-check
+          # 完整包：内含全部二进制 + 启动器 + 中文「使用说明.txt」（zip 保留 UTF-8 名）
+          ( cd dist && zip -r "../public-net-check_${{ steps.ver.outputs.version }}_all.zip" . )
+          # GitHub Release 单个资源名不支持中文，单独提供 ASCII 名的说明文件
+          cp "dist/使用说明.txt" dist/USAGE.txt
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
@@ -52,6 +53,8 @@ jobs:
           tag_name: ${{ steps.ver.outputs.version }}
           name: ${{ steps.ver.outputs.version }}
           generate_release_notes: true
+          # 只上传 ASCII 名资源：各平台二进制、说明、完整 zip（中文名文件在 zip 内）
           files: |
-            dist/*
+            dist/public-net-check_*
+            dist/USAGE.txt
             public-net-check_${{ steps.ver.outputs.version }}_all.zip
