@@ -1,0 +1,57 @@
+name: Release
+
+# 推送 v* 版本标签（如 v1.0.0）即自动编译所有平台并发布 Release。
+# 也可在 Actions 页面手动触发（workflow_dispatch）。
+on:
+  push:
+    tags: [ 'v*' ]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 版本号（如 v1.0.0）
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Test
+        run: go test ./...
+
+      - name: Resolve version
+        id: ver
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "version=${{ github.event.inputs.version }}" >> "$GITHUB_OUTPUT"
+          else
+            echo "version=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build all platforms
+        run: VERSION="${{ steps.ver.outputs.version }}" bash build.sh
+
+      - name: Package bundle
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq zip
+          ( cd dist && zip -r "../${APP}_${{ steps.ver.outputs.version }}_all.zip" . )
+        env:
+          APP: public-net-check
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.ver.outputs.version }}
+          name: ${{ steps.ver.outputs.version }}
+          generate_release_notes: true
+          files: |
+            dist/*
+            public-net-check_${{ steps.ver.outputs.version }}_all.zip

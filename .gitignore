@@ -1,0 +1,4 @@
+/public-net-check
+/dist/
+*.exe
+.DS_Store
